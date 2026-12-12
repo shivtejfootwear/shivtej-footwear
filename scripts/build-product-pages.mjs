@@ -108,6 +108,7 @@ function toProduct(r) {
     article: String(r.article || "").trim(),
     brand: String(r.brand || "").trim(),
     category: String(r.category || "").split(",").map((x) => x.trim()).filter(Boolean).join(", "),
+    productType: String(r.product_type || "").trim(),
     price: Number(r.price) || 0,
     mrp: Number(r.mrp) || Number(r.price) || 0,
     desc: String(r.description || "").trim(),
@@ -162,6 +163,13 @@ async function savePhotos(cfg, products) {
 }
 
 const headOf = (p) => [p.brand, p.article || p.name].filter(Boolean).join(" ");
+// Full words a customer may type: brand, article, name (if it differs from the article) and type, e.g. "SPARK 48 SFG48 SLIPPER".
+// Used in the title, description, heading and structured data. The page address (slug) stays the same as before.
+const fullHeadOf = (p) => {
+  const name = p.name && p.name !== p.article ? p.name : "";
+  const base = [p.brand, p.article || p.name, name, p.productType].filter(Boolean).join(" ");
+  return base.replace(/\s+/g, " ").trim();
+};
 const sizeAttr = (p) => (p.photoSize ? ` width="${p.photoSize.w}" height="${p.photoSize.h}"` : "");
 
 // One small product card (link + photo + name + price). Used on product pages and the all-products page.
@@ -186,11 +194,11 @@ const CARD_CSS = `.cards{list-style:none;padding:0;margin:8px 0;display:grid;gri
 .cards .nop{display:block;aspect-ratio:3/4;background:#f3f3f3;border-radius:6px;margin-bottom:6px}`;
 
 function pageHtml(p, products) {
-  // Title = brand + article only (the product name is no longer used). Falls back to the name if there is no article.
-  const head = headOf(p);
+  // Title = brand + article + name + type (what customers type when they search). Falls back to the article or name.
+  const head = fullHeadOf(p);
   const url = `${SITE}/p/${p.slug}.html`;
   const related = relatedOf(p, products);
-  const title = `${head} | Shivtej Footwear, Akluj`;
+  const title = `${head} | Shivtej Footwear, Akluj`.slice(0, 70);
   const metaDesc = `Buy ${head} online from Shivtej Footwear, Akluj. ${p.price ? rupees(p.price) + ". " : ""}${p.inStock ? `Sizes: ${p.sizes.join(", ")}.` : "Check the website for stock."}`.slice(0, 158);
 
   const ld = {
