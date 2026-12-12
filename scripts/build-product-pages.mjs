@@ -165,10 +165,20 @@ async function savePhotos(cfg, products) {
 const headOf = (p) => [p.brand, p.article || p.name].filter(Boolean).join(" ");
 // Full words a customer may type: brand, article, name (if it differs from the article) and type, e.g. "SPARK 48 SFG48 SLIPPER".
 // Used in the title, description, heading and structured data. The page address (slug) stays the same as before.
+const normWords = (x) => String(x ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const fullHeadOf = (p) => {
-  const name = p.name && p.name !== p.article ? p.name : "";
-  const base = [p.brand, p.article || p.name, name, p.productType].filter(Boolean).join(" ");
-  return base.replace(/\s+/g, " ").trim();
+  let out = [p.brand, p.article || p.name].filter(Boolean).join(" ");
+  // add the name and the type, but only the words that are not already in the title (no repeats)
+  for (const extra of [p.name, p.productType]) {
+    if (!extra) continue;
+    const have = new Set(normWords(out).split(" "));
+    const words = String(extra).trim().split(/\s+/).filter((w) => {
+      const parts = normWords(w).split(" ").filter(Boolean);
+      return parts.length && !parts.every((t) => have.has(t));
+    });
+    if (words.length) out += " " + words.join(" ");
+  }
+  return out.replace(/\s+/g, " ").trim();
 };
 const sizeAttr = (p) => (p.photoSize ? ` width="${p.photoSize.w}" height="${p.photoSize.h}"` : "");
 
