@@ -869,6 +869,7 @@ function parseDate(v){
   const t=Date.parse(s);
   return isNaN(t)?0:t;
 }
+let MRP_SW=new Set();   // brands in the Website MRP switch: show the price as MRP, no discount
 function mapRow(r){
   const cols=Array.isArray(r.colours)?r.colours:[];
   const addedAt=parseDate(r.created_at);
@@ -883,10 +884,11 @@ function mapRow(r){
   // one product can be in more than one category (saved as "Men, Senior Men"); each name is a category of its own
   const catList=String(r.category||"").split(",").map(normCat).filter(Boolean);
   return {id:String(r.id),name:r.name||"",article:r.article||"",brand:r.brand||"",category:catList.join(", "),cats:catList,
-    price:Number(r.price)||0,mrp:Number(r.mrp)||Number(r.price)||0,newItem:!!r.new_item&&(!addedAt||Date.now()-addedAt<=NEW_DAYS*864e5),desc:r.description||"",type:String(r.product_type||"").trim(),sub:String(r.sub_category||"").trim(),variants};
+    price:Number(r.price)||0,mrp:Number(r.mrp)||Number(r.price)||0,mrpSw:MRP_SW.has(String(r.brand||"").trim().toUpperCase()),newItem:!!r.new_item&&(!addedAt||Date.now()-addedAt<=NEW_DAYS*864e5),desc:r.description||"",type:String(r.product_type||"").trim(),sub:String(r.sub_category||"").trim(),variants};
 }
 async function loadProducts(){
   try{
+    try{MRP_SW=new Set(((await rpc("site_mrp_switch_brands"))||[]).map(x=>String(x).toUpperCase()))}catch(e){MRP_SW=new Set()}
     const rows=await rpc("site_list_products");
     // a product with no size in stock in any colour is hidden from the website (it comes back when stock is added)
     products=(Array.isArray(rows)?rows:[]).map(mapRow).filter(p=>p.variants.some(v=>v.sizes.some(s=>s.qty>0)));
@@ -1133,7 +1135,7 @@ function cardHtml(p,i){
       <div class="brand">${esc(p.brand)}</div>
       <div class="name">${esc(p.article||p.name)}</div>
       ${dotsHtml(p)}
-      <div class="price">${money(cp.price)}${cp.mrp>cp.price?`<s>${money(cp.mrp)}</s>`:""}${offLabel(cp)}</div>
+      <div class="price">${cp.mrpSw?"MRP ":""}${money(cp.price)}${cp.mrp>cp.price?`<s>${money(cp.mrp)}</s>`:""}${offLabel(cp)}</div>
       <div class="sizes">${sizes}</div>
       <div class="stock ${out?"out":""}">${out?"Out of stock":"Stock: "+totalOf(p)+" pcs"}</div>
       <div class="acts">
@@ -1319,7 +1321,7 @@ function drawProduct(){
     <div class="pdpInfo">
     <div class="brand">${esc(P.brand)}</div>
     <h3>${esc(dispName(P))}</h3>
-    <div class="price" style="font-size:20px">${money(Q.price)}${Q.mrp>Q.price?`<s>${money(Q.mrp)}</s>`:""}${offLabel(Q)}</div>
+    <div class="price" style="font-size:20px">${Q.mrpSw?"MRP ":""}${money(Q.price)}${Q.mrp>Q.price?`<s>${money(Q.mrp)}</s>`:""}${offLabel(Q)}</div>
     ${P.desc?`<p class="sub">${esc(P.desc)}</p>`:""}
     <div class="lab">Colour</div>
     <div class="sw">${P.variants.map(x=>`<button data-col="${esc(x.colour)}" class="${x.colour===pColour?"on":""}" style="${colourBtnStyle(x.colour)}">${esc(x.colour)}</button>`).join("")}</div>
@@ -2040,7 +2042,7 @@ function renderOffer(){
 function miniCard(p){
   const v=p.variants[0],out=totalOf(p)<=0;
   return `<article class="mini2" data-view="${esc(p.id)}"><div class="photo" data-src="${esc(v.media[0]||"")}"><span class="ph">👟</span>${p.newItem?'<span class="tag">NEW</span>':""}</div>
-    <div class="mb"><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.article||p.name)}</div>${dotsHtml(p)}<div class="price">${money(p.price)}${p.mrp>p.price?`<s>${money(p.mrp)}</s>`:""}${offLabel(p)}</div>${out?'<div class="stock out">Out of stock</div>':'<div class="stock">In stock</div>'}<button class="btn dark miniBuy" type="button" data-view="${esc(p.id)}" ${out?"disabled":""}>Buy</button></div></article>`;
+    <div class="mb"><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.article||p.name)}</div>${dotsHtml(p)}<div class="price">${p.mrpSw?"MRP ":""}${money(p.price)}${p.mrp>p.price?`<s>${money(p.mrp)}</s>`:""}${offLabel(p)}</div>${out?'<div class="stock out">Out of stock</div>':'<div class="stock">In stock</div>'}<button class="btn dark miniBuy" type="button" data-view="${esc(p.id)}" ${out?"disabled":""}>Buy</button></div></article>`;
 }
 /* category logos (one line) and the category-wise listing below them */
 const LOGO_CATS=[

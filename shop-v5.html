@@ -384,6 +384,7 @@ async function photoUrl(name){
   }catch(e){return ""}
 }
 function normCat(s){return String(s||"").trim().toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())}
+let MRP_SW=new Set();   // brands in the Website MRP switch: show the price as MRP, no discount
 function mapRow(r){
   const cols=Array.isArray(r.colours)?r.colours:[];
   const variants=cols.map(c=>{
@@ -395,10 +396,11 @@ function mapRow(r){
     return {colour,sizes,media:imgs.filter(x=>typeof x==="string"&&x)};
   }).filter(v=>v.colour);
   return {id:String(r.id),name:r.name||"",article:r.article||"",brand:r.brand||"",category:normCat(r.category),
-    price:Number(r.price)||0,mrp:Number(r.mrp)||Number(r.price)||0,newItem:!!r.new_item,desc:r.description||"",variants};
+    price:Number(r.price)||0,mrp:Number(r.mrp)||Number(r.price)||0,mrpSw:MRP_SW.has(String(r.brand||"").trim().toUpperCase()),newItem:!!r.new_item,desc:r.description||"",variants};
 }
 async function loadProducts(){
   try{
+    try{MRP_SW=new Set(((await rpc("site_mrp_switch_brands"))||[]).map(x=>String(x).toUpperCase()))}catch(e){MRP_SW=new Set()}
     const rows=await rpc("site_list_products");
     products=(Array.isArray(rows)?rows:[]).map(mapRow).filter(p=>p.variants.length);
   }catch(e){
@@ -450,7 +452,7 @@ function cardHtml(p,i){
     <div class="body">
       <div class="brand">${esc(p.brand)}${p.article?" · "+esc(p.article):""}</div>
       <div class="name">${esc(p.name)}</div>
-      <div class="price">${money(p.price)}${p.mrp>p.price?`<s>${money(p.mrp)}</s>`:""}</div>
+      <div class="price">${p.mrpSw?"MRP ":""}${money(p.price)}${p.mrp>p.price?`<s>${money(p.mrp)}</s>`:""}</div>
       <div class="sizes">${sizes}</div>
       <div class="stock ${out?"out":""}">${out?"Out of stock":"Stock: "+totalOf(p)+" pcs"}</div>
       <div class="acts">
@@ -501,7 +503,7 @@ function drawProduct(){
     <div class="pHero" data-psrc="${esc(v.media[0]||"")}"><span class="ph">👟</span></div>
     <div class="brand">${esc(P.brand)}${P.article?" · Article "+esc(P.article):""}</div>
     <h3>${esc(P.name)}</h3>
-    <div class="price" style="font-size:20px">${money(P.price)}${P.mrp>P.price?`<s>${money(P.mrp)}</s>`:""}</div>
+    <div class="price" style="font-size:20px">${P.mrpSw?"MRP ":""}${money(P.price)}${P.mrp>P.price?`<s>${money(P.mrp)}</s>`:""}</div>
     ${P.desc?`<p class="sub">${esc(P.desc)}</p>`:""}
     <div class="lab">Colour</div>
     <div class="sw">${P.variants.map(x=>`<button data-col="${esc(x.colour)}" class="${x.colour===pColour?"on":""}">${esc(x.colour)}</button>`).join("")}</div>
@@ -674,7 +676,7 @@ let pickCat="All";
 function miniCard(p){
   const v=p.variants[0],out=totalOf(p)<=0;
   return `<article class="mini2" data-view="${esc(p.id)}"><div class="photo" data-src="${esc(v.media[0]||"")}"><span class="ph">👟</span>${p.newItem?'<span class="tag">NEW</span>':""}</div>
-    <div class="mb"><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.name)}</div><div class="price">${money(p.price)}</div>${out?'<div class="stock out">Out of stock</div>':""}</div></article>`;
+    <div class="mb"><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.name)}</div><div class="price">${p.mrpSw?"MRP ":""}${money(p.price)}</div>${out?'<div class="stock out">Out of stock</div>':""}</div></article>`;
 }
 function renderRails(){
   $("pickPills").innerHTML=["All",...allCats()].map(c=>`<button class="pchip ${pickCat===c?"on":""}" data-pick="${esc(c)}">${esc(c==="All"?"Sab":c)}</button>`).join("");

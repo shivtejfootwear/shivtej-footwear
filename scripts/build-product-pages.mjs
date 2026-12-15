@@ -29,6 +29,18 @@ async function supabaseConfig() {
   return { url, key };
 }
 
+async function loadSwitch(cfg) {
+  // if the switch list can not be read, the build stops: wrong MRP on the pages is worse than old pages
+  if (fromFile) return new Set();
+  const r = await fetch(`${cfg.url}/rest/v1/rpc/site_mrp_switch_brands`, {
+    method: "POST",
+    headers: { apikey: cfg.key, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!r.ok) throw new Error(`site_mrp_switch_brands failed (${r.status})`);
+  return new Set((await r.json()).map((x) => String(x).toUpperCase()));
+}
+
 async function loadRows(cfg) {
   if (fromFile) return JSON.parse(await readFile(fromFile, "utf8"));
   const r = await fetch(`${cfg.url}/rest/v1/rpc/site_list_products`, {
@@ -85,6 +97,7 @@ const slugify = (s) => String(s ?? "").normalize("NFKD").toLowerCase().replace(/
 const rupees = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
 
 // Same rules as the website: colours and sizes come from the product row; stock is per size.
+let MRP_SW = new Set();   // brands in the Website MRP switch (site_mrp_switch_brands)
 function toProduct(r) {
   const colours = (Array.isArray(r.colours) ? r.colours : [])
     .map((c) => {
@@ -111,6 +124,7 @@ function toProduct(r) {
     productType: String(r.product_type || "").trim(),
     price: Number(r.price) || 0,
     mrp: Number(r.mrp) || Number(r.price) || 0,
+    mrpSw: MRP_SW.has(String(r.brand || "").trim().toUpperCase()),
     desc: String(r.description || "").trim(),
     colours: [...new Set(colours.map((c) => c.name))],
     sizes,
@@ -276,7 +290,7 @@ ${CARD_CSS}
 <main>
 <nav><a href="/">Home</a> &rsaquo; <a href="/p/">All products</a> &rsaquo; ${esc(head)}</nav>
 ${p.photoBase ? `<img class="pphoto" src="/p/img/${esc(p.photoBase)}"${sizeAttr(p)} alt="${esc(head)}">` : ""}
-${p.price ? `<p class="price">${p.mrp > p.price ? `MRP <s>${rupees(p.mrp)}</s> ` : ""}${rupees(p.price)}</p>` : ""}
+${p.price ? `<p class="price">${p.mrp > p.price ? `MRP <s>${rupees(p.mrp)}</s> ` : (p.mrpSw ? "MRP " : "")}${rupees(p.price)}</p>` : ""}
 <h1>${esc(head)}</h1>
 ${p.article ? `<p class="meta"><strong>Article:</strong> ${esc(p.article)}</p>` : ""}
 ${p.brand ? `<p class="meta"><strong>Brand:</strong> ${esc(p.brand)}</p>` : ""}
@@ -350,6 +364,7 @@ ${sections}
 
 async function main() {
   const cfg = await supabaseConfig();
+  MRP_SW = await loadSwitch(cfg);
   const rows = await loadRows(cfg);
   // Safety: an empty or failed read must never delete the existing pages.
   if (!Array.isArray(rows) || rows.length === 0) throw new Error("No products returned; existing pages were not changed");
