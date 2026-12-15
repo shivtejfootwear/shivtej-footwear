@@ -920,6 +920,8 @@ const allColours=()=>[...new Set(products.flatMap(p=>p.variants.map(v=>v.colour)
 const allBrands=()=>[...new Set(products.map(p=>p.brand).filter(Boolean))].sort();
 // a product can have two or more types, saved as "LOAFER, JOOTI": it shows under each one
 const typesOf=p=>String(p.type||"").split(",").map(s=>s.trim()).filter(Boolean);
+// the category belongs to the FIRST type the product was saved with; under the other types it is not shown
+const subUnder=(p,t)=>{if(!t)return String(p.sub||"");const f=typesOf(p)[0]||"";return frKey(f)===frKey(t)?String(p.sub||""):""};
 const allTypes=()=>[...new Set(products.flatMap(p=>typesOf(p)))].sort();
 /* colour dots on the product card (like Amazon): one dot per colour; the name is shown on hover */
 const COLOUR_HEX={red:"#c62828","लाल":"#c62828",blue:"#1e63c8","नीला":"#1e63c8","नीले":"#1e63c8",navy:"#1f2f5a","नेवी":"#1f2f5a",
@@ -967,7 +969,7 @@ function match(p){
   if(S.cat==="NEW"||S.newOnly){if(!p.newItem)return false}
   if(S.brand&&p.brand!==S.brand)return false;
   if(S.type&&!typesOf(p).some(t=>frKey(t)===frKey(S.type)))return false;
-  if(S.sub&&frKey(p.sub)!==frKey(S.sub))return false;
+  if(S.sub&&frKey(subUnder(p,S.type))!==frKey(S.sub))return false;
   if(S.priceMin!=null&&(p.price<S.priceMin||p.price>S.priceMax))return false;
   if(S.colour&&!p.variants.some(v=>v.colour===S.colour))return false;
   if(S.size&&!p.variants.some(v=>v.sizes.some(s=>s.size===S.size&&s.qty!==0)))return false;
@@ -1070,7 +1072,7 @@ function frList(k){
   // Category (5th filter): the categories of the chosen product type, only those that products really have
   if(k==="sub"){
     const seen=new Map();
-    base.filter(p=>!S.type||typesOf(p).some(t=>frKey(t)===frKey(S.type))).forEach(p=>{const t=String(p.sub||"").trim();if(t&&!seen.has(frKey(t)))seen.set(frKey(t),t)});
+    base.filter(p=>!S.type||typesOf(p).some(t=>frKey(t)===frKey(S.type))).forEach(p=>{const t=String(subUnder(p,S.type)).trim();if(t&&!seen.has(frKey(t)))seen.set(frKey(t),t)});
     return [...seen.values()].sort().map(t=>({v:t,l:t}));
   }
   if(k==="type"){
