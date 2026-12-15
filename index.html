@@ -275,7 +275,7 @@ header.top.sc .bar{padding-top:9px;padding-bottom:9px}
 .mini2 .miniBuy{display:block;width:100%;margin-top:10px;padding:9px 8px;font-size:12px;text-align:center}
 .mini2 .photo .tag{font-size:10px;padding:3px 8px}
 @media (min-width:860px){.mini2 .name{font-size:15px}}
-.catRow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;overflow-x:auto;padding:24px 2px 8px;scrollbar-width:none;scroll-margin-top:175px}
+.catRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow-x:auto;padding:24px 2px 8px;scrollbar-width:none;scroll-margin-top:175px}
 .catRow::-webkit-scrollbar{display:none}
 @media (min-width:700px){.catRow{gap:20px}}
 .catTile{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;color:var(--ink);cursor:pointer;min-width:0}
@@ -944,7 +944,7 @@ function dotsHtml(p){
   const shown=cols.slice(0,6).map(c=>`<span class="dot" title="${esc(c)}" style="background:${colourHex(c)}"></span>`).join("");
   return `<div class="dots">${shown}${cols.length>6?`<span class="more">+${cols.length-6}</span>`:""}</div>`;
 }
-const allCats=()=>[...new Set(products.flatMap(p=>p.cats))].sort();
+const allCats=()=>[...new Set(products.flatMap(p=>p.cats))].filter(c=>!/^senior /i.test(c)).sort();   // Senior categories are removed from the website
 /* the Kids section shows products in the Kids, Boy and Girl categories; other categories match exactly.
    A product with several categories appears under each of them. */
 const KIDS_CATS=["Kids","Boy","Girl"];
@@ -2070,8 +2070,6 @@ const LOGO_CATS=[
   {label:"Girl",match:"Girl",section:"Girl",img:"cat/kids-girl.png"},
   {label:"Men",match:"Men",section:"Men",img:"cat/gents.png"},
   {label:"Women",match:"Ladies",section:"Women",img:"cat/ladies.png"},
-  {label:"Senior Men",match:"Senior Men",section:"Senior Men",img:"cat/senior-men.png"},
-  {label:"Senior Women",match:"Senior Women",section:"Senior Women",img:"cat/senior-women.png"},
 ];
 const catKey=s=>"cs-"+String(s).toLowerCase().replace(/\s+/g,"-");
 function renderCatLogos(){
