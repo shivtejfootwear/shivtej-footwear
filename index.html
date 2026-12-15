@@ -870,6 +870,8 @@ function parseDate(v){
   return isNaN(t)?0:t;
 }
 let MRP_SW=new Set();   // brands in the Website MRP switch: show the price as MRP, no discount
+let BRAND_TOP=[];       // brands chosen for the website brand list (Website brands in the owner app), in order
+let brandMore=false;    // brand list: false = chosen brands only, true = all (after Show more)
 function mapRow(r){
   const cols=Array.isArray(r.colours)?r.colours:[];
   const addedAt=parseDate(r.created_at);
@@ -889,6 +891,7 @@ function mapRow(r){
 async function loadProducts(){
   try{
     try{MRP_SW=new Set(((await rpc("site_mrp_switch_brands"))||[]).map(x=>String(x).toUpperCase()))}catch(e){MRP_SW=new Set()}
+    try{BRAND_TOP=((await rpc("site_brand_list"))||[]).map(x=>String(x).toUpperCase())}catch(e){BRAND_TOP=[]}
     const rows=await rpc("site_list_products");
     // a product with no size in stock in any colour is hidden from the website (it comes back when stock is added)
     products=(Array.isArray(rows)?rows:[]).map(mapRow).filter(p=>p.variants.some(v=>v.sizes.some(s=>s.qty>0)));
@@ -1044,7 +1047,11 @@ function frBase(){return products.filter(p=>S.cat==="All"||S.cat==="NEW"||inCat(
 /* Type, Brand and Colour lists: only what the chosen category has (a type of another category does not show here) */
 function frList(k){
   const base=frBase();
-  if(k==="brand")return [...new Set(base.map(p=>p.brand).filter(Boolean))].sort().map(v=>({v,l:v}));
+  if(k==="brand"){
+    // the chosen brands first, in the order set in the owner app; the rest A to Z
+    const rank=b=>{const i=BRAND_TOP.indexOf(String(b).toUpperCase());return i<0?1e6:i};
+    return [...new Set(base.map(p=>p.brand).filter(Boolean))].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b)).map(v=>({v,l:v}));
+  }
   if(k==="colour")return [...new Set(base.flatMap(p=>p.variants.map(x=>x.colour)).filter(Boolean))].sort().map(v=>({v,l:v}));
   // Category (5th filter): the categories of the chosen product type, only those that products really have
   if(k==="sub"){
@@ -1085,10 +1092,10 @@ function buildFilterRow(){
   const priceOn=S.priceMin!=null&&(S.priceMin>0||S.priceMax<hi);
   const btn=(k,label,on,icon)=>`<button type="button" class="fi ${k}${on?" on":""}" data-fr="${k}" aria-expanded="${frOpen===k}">${icon}<span>${esc(label)}</span></button>`;
   row.innerHTML=
-    btn("brand",S.brand||"Brand",!!S.brand,FR_ICON.brand)+
     btn("type",S.type||"Type",!!S.type,FR_ICON.type)+
     btn("colour",S.colour||"Colour",!!S.colour,FR_ICON.colour)+
-    btn("price",priceOn?`₹${S.priceMin}–${S.priceMax}`:"Price",priceOn,FR_ICON.price);
+    btn("price",priceOn?`₹${S.priceMin}–${S.priceMax}`:"Price",priceOn,FR_ICON.price)+
+    btn("brand",S.brand||"Brand",!!S.brand,FR_ICON.brand);
   buildSubRow();
   const list=$("fList");
   if(!frOpen){list.classList.remove("open");list.innerHTML="";return}
@@ -1100,12 +1107,22 @@ function buildFilterRow(){
     return;
   }
   const cur={brand:S.brand,type:S.type,colour:S.colour,sub:S.sub}[frOpen];
-  const items=frList(frOpen);
+  let items=frList(frOpen);
+  // brands: only the chosen ones (Website brands in the owner app); the rest after "Show more"
+  let more="";
+  if(frOpen==="brand"&&BRAND_TOP.length){
+    const topSet=new Set(BRAND_TOP);
+    const hidden=items.filter(o=>!topSet.has(String(o.v).toUpperCase())).length;
+    if(!brandMore){
+      items=items.filter(o=>topSet.has(String(o.v).toUpperCase()));
+      if(hidden)more='<button type="button" class="fo" data-fo-more="1" style="border-style:dashed;color:var(--red);border-color:var(--red)">+ Show more</button>';
+    }else if(hidden)more='<button type="button" class="fo" data-fo-more="0" style="border-style:dashed;color:var(--red);border-color:var(--red)">Show less</button>';
+  }
   list.innerHTML=[{v:"",l:"All"},...items].map(o=>{
     const on=o.v===""?!cur:frKey(o.v)===frKey(cur);
     const cs=frOpen==="colour"&&o.v?colourBtnStyle(o.v):"";
     return `<button type="button" class="fo${on?" on":""}" data-fo="${frOpen}" data-val="${esc(o.v)}"${cs?` style="${cs}"`:""}>${esc(o.l)}</button>`;
-  }).join("")+(frOpen==="type"&&!items.length?'<span class="fnone">No type in this category yet</span>':"");
+  }).join("")+more+(frOpen==="type"&&!items.length?'<span class="fnone">No type in this category yet</span>':"");
   list.classList.add("open");
 }
 
@@ -1683,7 +1700,9 @@ document.addEventListener("click",e=>{
   const fbox=e.target.closest(".gFilm[data-article]");
   if(fbox){openByArticle(fbox.dataset.article);return}
   const frb=e.target.closest("[data-fr]");
-  if(frb){const k=frb.dataset.fr;frOpen=frOpen===k?"":k;buildFilterRow();if(frOpen)document.getElementById("fList").scrollIntoView({block:"nearest"});return}
+  const fmo=e.target.closest("[data-fo-more]");
+  if(fmo){brandMore=fmo.dataset.foMore==="1";buildFilterRow();return}
+  if(frb){const k=frb.dataset.fr;frOpen=frOpen===k?"":k;if(k==="brand")brandMore=false;buildFilterRow();if(frOpen)document.getElementById("fList").scrollIntoView({block:"nearest"});return}
   const scb=e.target.closest("[data-sub]");
   if(scb){const v=scb.dataset.sub;S.sub=frKey(S.sub)===frKey(v)?"":v;buildFilters();render();return}
   const fo=e.target.closest("[data-fo]");
