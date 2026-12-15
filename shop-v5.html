@@ -452,7 +452,7 @@ function cardHtml(p,i){
     <div class="body">
       <div class="brand">${esc(p.brand)}${p.article?" · "+esc(p.article):""}</div>
       <div class="name">${esc(p.name)}</div>
-      <div class="price">${p.mrpSw?"MRP ":""}${money(p.price)}${p.mrp>p.price?`<s>${money(p.mrp)}</s>`:""}</div>
+      <div class="price">${p.mrpSw&&!(p.mrp>p.price)?"MRP ":""}${money(p.price)}${p.mrp>p.price?`<s>${money(p.mrp)}</s>`:""}</div>
       <div class="sizes">${sizes}</div>
       <div class="stock ${out?"out":""}">${out?"Out of stock":"Stock: "+totalOf(p)+" pcs"}</div>
       <div class="acts">
@@ -503,7 +503,7 @@ function drawProduct(){
     <div class="pHero" data-psrc="${esc(v.media[0]||"")}"><span class="ph">👟</span></div>
     <div class="brand">${esc(P.brand)}${P.article?" · Article "+esc(P.article):""}</div>
     <h3>${esc(P.name)}</h3>
-    <div class="price" style="font-size:20px">${P.mrpSw?"MRP ":""}${money(P.price)}${P.mrp>P.price?`<s>${money(P.mrp)}</s>`:""}</div>
+    <div class="price" style="font-size:20px">${P.mrpSw&&!(P.mrp>P.price)?"MRP ":""}${money(P.price)}${P.mrp>P.price?`<s>${money(P.mrp)}</s>`:""}</div>
     ${P.desc?`<p class="sub">${esc(P.desc)}</p>`:""}
     <div class="lab">Colour</div>
     <div class="sw">${P.variants.map(x=>`<button data-col="${esc(x.colour)}" class="${x.colour===pColour?"on":""}">${esc(x.colour)}</button>`).join("")}</div>
@@ -676,7 +676,7 @@ let pickCat="All";
 function miniCard(p){
   const v=p.variants[0],out=totalOf(p)<=0;
   return `<article class="mini2" data-view="${esc(p.id)}"><div class="photo" data-src="${esc(v.media[0]||"")}"><span class="ph">👟</span>${p.newItem?'<span class="tag">NEW</span>':""}</div>
-    <div class="mb"><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.name)}</div><div class="price">${p.mrpSw?"MRP ":""}${money(p.price)}</div>${out?'<div class="stock out">Out of stock</div>':""}</div></article>`;
+    <div class="mb"><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.name)}</div><div class="price">${p.mrpSw&&!(p.mrp>p.price)?"MRP ":""}${money(p.price)}</div>${out?'<div class="stock out">Out of stock</div>':""}</div></article>`;
 }
 function renderRails(){
   $("pickPills").innerHTML=["All",...allCats()].map(c=>`<button class="pchip ${pickCat===c?"on":""}" data-pick="${esc(c)}">${esc(c==="All"?"Sab":c)}</button>`).join("");
