@@ -656,7 +656,7 @@ footer h5 a.mapLink svg{flex:none}
   <div class="shop">
     <aside class="filters">
       <h4>Brand</h4>
-      <select id="fBrand"></select>
+      <div class="chips" id="fBrand"></div>
       <h4 id="hType">Product type</h4>
       <div class="chips" id="fType"></div>
       <h4>Category</h4>
@@ -999,13 +999,25 @@ function paintPrice(){
   const span=(hi-lo)||1,fill=$("pFill");
   fill.style.left=((a-lo)/span*100)+"%";fill.style.width=((b-a)/span*100)+"%";
 }
+// desktop Brand filter: same rule as the phone list. Only the chosen brands (Website brands in the owner app) show, "+ Show more" shows the rest
+let dBrandMore=false;
+function deskBrandChips(){
+  const all=allBrands();
+  const top=BRAND_TOP.length?all.filter(b=>BRAND_TOP.includes(String(b).toUpperCase())).sort((a,b)=>BRAND_TOP.indexOf(String(a).toUpperCase())-BRAND_TOP.indexOf(String(b).toUpperCase())):all;
+  const hidden=all.length-top.length;
+  const shown=(dBrandMore||!BRAND_TOP.length)?all:top.concat(S.brand&&!top.includes(S.brand)?[S.brand]:[]);
+  let h=`<button type="button" class="chip ${!S.brand?"on":""}" data-dbrand="">All</button>`;
+  h+=shown.map(b=>`<button type="button" class="chip ${S.brand===b?"on":""}" data-dbrand="${esc(b)}">${esc(b)}</button>`).join("");
+  if(BRAND_TOP.length&&hidden>0)h+=`<button type="button" class="chip" data-dbrand-more="${dBrandMore?0:1}" style="border-style:dashed;color:var(--red);border-color:var(--red)">${dBrandMore?"Show less":"+ Show more"}</button>`;
+  return h;
+}
 function buildFilters(){
   const cats=allCats();
   $("fCat").innerHTML=["All",...cats].map(c=>`<button class="chip ${S.cat===c?"on":""}" data-cat="${esc(c)}">${esc(c==="All"?"All":c)}</button>`).join("");
   const types=allTypes();
   $("fType").innerHTML=["",...types].map(t=>`<button class="chip ${S.type===t?"on":""}" data-type="${esc(t)}">${esc(t||"All")}</button>`).join("");
   $("hType").style.display=$("fType").style.display=types.length?"":"none";
-  $("fBrand").innerHTML='<option value="">All Brands</option>'+allBrands().map(b=>`<option ${S.brand===b?"selected":""}>${esc(b)}</option>`).join("");
+  $("fBrand").innerHTML=deskBrandChips();
   $("fSize").innerHTML='<option value="">All Sizes</option>'+allSizes().map(s=>`<option ${S.size===s?"selected":""}>${esc(s)}</option>`).join("");
   $("fColor").innerHTML='<option value="">All Colours</option>'+allColours().map(c=>`<option ${S.colour===c?"selected":""}>${esc(c)}</option>`).join("");
   buildPrice();
@@ -1703,6 +1715,10 @@ document.addEventListener("click",e=>{
   const fmo=e.target.closest("[data-fo-more]");
   if(fmo){brandMore=fmo.dataset.foMore==="1";buildFilterRow();return}
   if(frb){const k=frb.dataset.fr;frOpen=frOpen===k?"":k;if(k==="brand")brandMore=false;buildFilterRow();if(frOpen)document.getElementById("fList").scrollIntoView({block:"nearest"});return}
+  const dbm=e.target.closest("[data-dbrand-more]");
+  if(dbm){dBrandMore=dbm.dataset.dbrandMore==="1";buildFilters();return}
+  const db=e.target.closest("[data-dbrand]");
+  if(db){S.brand=db.dataset.dbrand;buildFilters();render();return}
   const scb=e.target.closest("[data-sub]");
   if(scb){const v=scb.dataset.sub;S.sub=frKey(S.sub)===frKey(v)?"":v;buildFilters();render();return}
   const fo=e.target.closest("[data-fo]");
@@ -1823,7 +1839,6 @@ qBox.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();runSearch()}};
 document.addEventListener("click",e=>{if(!e.target.closest(".search"))sgClose()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")sgClose()});
 $("sort").onchange=e=>{S.sort=e.target.value;render()};
-$("fBrand").onchange=e=>{S.brand=e.target.value;render()};
 $("fSize").onchange=e=>{S.size=e.target.value;render()};
 $("fColor").onchange=e=>{S.colour=e.target.value;render()};
 $("pMin").oninput=()=>{if(+$("pMin").value>+$("pMax").value)$("pMin").value=$("pMax").value;paintPrice();render()};
