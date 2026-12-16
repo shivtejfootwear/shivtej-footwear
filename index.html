@@ -1168,7 +1168,7 @@ function cardHtml(p,i){
       <div class="brand">${esc(p.brand)}</div>
       <div class="name">${esc(p.article||p.name)}</div>
       ${dotsHtml(p)}
-      <div class="price">${cp.mrpSw&&!(cp.mrp>cp.price)?"MRP ":""}${money(cp.price)}${cp.mrp>cp.price?`<s>${money(cp.mrp)}</s>`:""}${offLabel(cp)}</div>
+      <div class="price">${money(cp.price)}${cp.mrp>cp.price?`<s>${money(cp.mrp)}</s>`:""}${offLabel(cp)}</div>
       <div class="sizes">${sizes}</div>
       <div class="stock ${out?"out":""}">${out?"Out of stock":"Stock: "+totalOf(p)+" pcs"}</div>
       <div class="acts">
@@ -1354,7 +1354,7 @@ function drawProduct(){
     <div class="pdpInfo">
     <div class="brand">${esc(P.brand)}</div>
     <h3>${esc(dispName(P))}</h3>
-    <div class="price" style="font-size:20px">${Q.mrpSw&&!(Q.mrp>Q.price)?"MRP ":""}${money(Q.price)}${Q.mrp>Q.price?`<s>${money(Q.mrp)}</s>`:""}${offLabel(Q)}</div>
+    <div class="price" style="font-size:20px">${money(Q.price)}${Q.mrp>Q.price?`<s>${money(Q.mrp)}</s>`:""}${offLabel(Q)}</div>
     ${P.desc?`<p class="sub">${esc(P.desc)}</p>`:""}
     <div class="lab">Colour</div>
     <div class="sw">${P.variants.map(x=>`<button data-col="${esc(x.colour)}" class="${x.colour===pColour?"on":""}" style="${colourBtnStyle(x.colour)}">${esc(x.colour)}</button>`).join("")}</div>
@@ -2080,7 +2080,7 @@ function renderOffer(){
 function miniCard(p){
   const v=p.variants[0],out=totalOf(p)<=0;
   return `<article class="mini2" data-view="${esc(p.id)}"><div class="photo" data-src="${esc(v.media[0]||"")}"><span class="ph">👟</span>${p.newItem?'<span class="tag">NEW</span>':""}</div>
-    <div class="mb"><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.article||p.name)}</div>${dotsHtml(p)}<div class="price">${p.mrpSw&&!(p.mrp>p.price)?"MRP ":""}${money(p.price)}${p.mrp>p.price?`<s>${money(p.mrp)}</s>`:""}${offLabel(p)}</div>${out?'<div class="stock out">Out of stock</div>':'<div class="stock">In stock</div>'}<button class="btn dark miniBuy" type="button" data-view="${esc(p.id)}" ${out?"disabled":""}>Buy</button></div></article>`;
+    <div class="mb"><div class="brand">${esc(p.brand)}</div><div class="name">${esc(p.article||p.name)}</div>${dotsHtml(p)}<div class="price">${money(p.price)}${p.mrp>p.price?`<s>${money(p.mrp)}</s>`:""}${offLabel(p)}</div>${out?'<div class="stock out">Out of stock</div>':'<div class="stock">In stock</div>'}<button class="btn dark miniBuy" type="button" data-view="${esc(p.id)}" ${out?"disabled":""}>Buy</button></div></article>`;
 }
 /* category logos (one line) and the category-wise listing below them */
 const LOGO_CATS=[

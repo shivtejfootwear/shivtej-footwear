@@ -290,7 +290,7 @@ ${CARD_CSS}
 <main>
 <nav><a href="/">Home</a> &rsaquo; <a href="/p/">All products</a> &rsaquo; ${esc(head)}</nav>
 ${p.photoBase ? `<img class="pphoto" src="/p/img/${esc(p.photoBase)}"${sizeAttr(p)} alt="${esc(head)}">` : ""}
-${p.price ? `<p class="price">${p.mrp > p.price ? `MRP <s>${rupees(p.mrp)}</s> ` : (p.mrpSw ? "MRP " : "")}${rupees(p.price)}</p>` : ""}
+${p.price ? `<p class="price">${p.mrp > p.price ? `<s>${rupees(p.mrp)}</s> ` : ""}${rupees(p.price)}</p>` : ""}
 <h1>${esc(head)}</h1>
 ${p.article ? `<p class="meta"><strong>Article:</strong> ${esc(p.article)}</p>` : ""}
 ${p.brand ? `<p class="meta"><strong>Brand:</strong> ${esc(p.brand)}</p>` : ""}
