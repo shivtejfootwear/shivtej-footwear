@@ -24,6 +24,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install the free image tool for small card photos
+        run: npm install --no-save --no-package-lock --no-audit --no-fund sharp@0.33.5
+
       - name: Build product pages and sitemap
         run: node scripts/build-product-pages.mjs
 

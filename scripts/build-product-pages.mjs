@@ -1,5 +1,5 @@
 // Builds one plain HTML page per active product (so Google can find it by article number and name),
-// saves each product's main photo next to it (p/img/), and refreshes sitemap.xml.
+// saves each product's main photo and the first photo of each colour next to it (p/img/), and refreshes sitemap.xml.
 // Only product data and product photos are used; no customer data is read or written.
 // Run:   node scripts/build-product-pages.mjs
 // Test:  node scripts/build-product-pages.mjs --from-file=rows.json [--no-photos]
@@ -131,6 +131,11 @@ function toProduct(r) {
     inStock: sizes.length > 0,
     photoFile: fullName && IMG_FILE.test(base) ? fullName : "",
     photoBase: fullName && IMG_FILE.test(base) ? base : "",
+    // The first photo of every other colour too: the website shows it on the product card when a size or
+    // colour picks that colour. Served from this site, it needs no Backblaze download (free daily cap).
+    colourPhotos: [...new Set(colours
+      .map((c) => c.images.find((x) => typeof x === "string" && IMG_FILE.test(x.split("/").pop())))
+      .filter((x) => x && x !== fullName))],
   };
 }
 
@@ -171,8 +176,60 @@ async function savePhotos(cfg, products) {
     keep.add(p.photoBase);
     p.photoSize = imageSize(await readFile(local));
   }
-  for (const f of await readdir(imgDir)) {
-    if (!keep.has(f)) await rm(path.join(imgDir, f));
+  // Colour photos (first photo of each other colour). Only new ones are downloaded; a failed one is skipped.
+  for (const p of products) {
+    for (const file of p.colourPhotos ?? []) {
+      const b = file.split("/").pop();
+      const local = path.join(imgDir, b);
+      try {
+        await access(local);
+      } catch {
+        try {
+          await writeFile(local, await fetchPhoto(cfg, p.id, file));
+          console.log(`colour photo saved: ${b}`);
+        } catch (e) {
+          console.warn(`colour photo skipped for ${p.slug}: ${e.message}`);
+          continue;
+        }
+      }
+      keep.add(b);
+    }
+  }
+  for (const f of await readdir(imgDir, { withFileTypes: true })) {
+    if (f.isFile() && !keep.has(f.name)) await rm(path.join(imgDir, f.name));
+  }
+  await saveThumbs(imgDir, keep);
+}
+
+// Small copies (p/img/t/, 480 px wide) for the product cards, so the shop page opens fast on a phone.
+// Made from the saved photos here (no Backblaze download). Needs the free "sharp" package, which the
+// workflow installs; without it the cards simply use the full photo.
+async function saveThumbs(imgDir, keep) {
+  let sharp;
+  try {
+    sharp = (await import("sharp")).default;
+  } catch {
+    console.warn("sharp not installed: small card photos skipped");
+    return;
+  }
+  const tDir = path.join(imgDir, "t");
+  await mkdir(tDir, { recursive: true });
+  for (const name of keep) {
+    const out = path.join(tDir, name.replace(/\.[a-z]+$/i, ".jpg"));
+    try {
+      await access(out);
+    } catch {
+      try {
+        await sharp(path.join(imgDir, name)).rotate().resize({ width: 480, withoutEnlargement: true })
+          .jpeg({ quality: 72, mozjpeg: true }).toFile(out);
+      } catch (e) {
+        console.warn(`small photo skipped for ${name}: ${e.message}`);
+      }
+    }
+  }
+  const want = new Set([...keep].map((n) => n.replace(/\.[a-z]+$/i, ".jpg")));
+  for (const f of await readdir(tDir)) {
+    if (!want.has(f)) await rm(path.join(tDir, f));
   }
 }
 

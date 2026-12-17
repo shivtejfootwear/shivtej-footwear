@@ -859,6 +859,26 @@ async function photoUrl(name){
     return j.url;
   }catch(e){return ""}
 }
+/* Free daily Backblaze cap: the daily product-page build saves each product's main photo and the first photo of
+   each colour on this site (/p/img/). A photo is taken from there first (no Backblaze download); only a photo that
+   is not there yet is asked from Backblaze. */
+/* small=true (product cards, thumbnails): first the small copy (/p/img/t/, about 480 px), which opens fast. */
+function showPhoto(img,name,small){
+  return new Promise(res=>{
+    img.decoding="async";
+    const base=encodeURIComponent(name.split("/").pop());
+    const tries=/^products\//.test(name)?[...(small?["/p/img/t/"+base.replace(/\.[a-z]+$/i,".jpg")]:[]),"/p/img/"+base,null]:[name];
+    let i=0;
+    img.onload=()=>res(true);
+    img.onerror=async()=>{
+      i++;
+      if(i>=tries.length){res(false);return}
+      if(tries[i])img.src=tries[i];
+      else{const u=await photoUrl(name);if(!u){res(false);return}img.src=u}
+    };
+    img.src=tries[0];
+  });
+}
 function normCat(s){return String(s||"").trim().toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())}
 /* the NEW logo goes off by itself NEW_DAYS after the product was added (the date is never shown to customers) */
 const NEW_DAYS=120;
@@ -1273,18 +1293,21 @@ function render(){
   document.querySelectorAll(".chip[data-cat]").forEach(c=>c.classList.toggle("on",c.dataset.cat===S.cat));
   document.querySelectorAll(".chip[data-type]").forEach(c=>c.classList.toggle("on",c.dataset.type===S.type));
 }
-/* one photo per product card: a card gets its photo only once (render runs many times, and used to add a copy each time) */
+/* one photo per product card: a card gets its photo only once (render runs many times, and used to add a copy each time).
+   A card's photo loads only when the card comes near the screen, so a visit does not download every product photo. */
+async function loadCardPhoto(el){
+  const src=el.dataset.src;
+  if(!src||el.dataset.photo)return;
+  el.dataset.photo="loading";
+  const img=new Image();img.alt="";
+  if(await showPhoto(img,src,true)){el.querySelector(".ph")?.remove();if(!el.querySelector("img"))el.prepend(img);el.dataset.photo="done"}
+  else el.dataset.photo="";
+}
+const photoIO="IntersectionObserver" in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){photoIO.unobserve(e.target);loadCardPhoto(e.target)}}),{rootMargin:"400px 0px"}):null;
 function hydrate(){
-  document.querySelectorAll(".photo[data-src]").forEach(async el=>{
-    const src=el.dataset.src;
-    if(!src||el.dataset.photo)return;
-    el.dataset.photo="loading";
-    const url=await photoUrl(src);
-    if(!url){el.dataset.photo="";return}
-    const img=new Image();img.alt="";
-    img.onload=()=>{el.querySelector(".ph")?.remove();if(!el.querySelector("img"))el.prepend(img);el.dataset.photo="done"};
-    img.onerror=()=>{el.dataset.photo=""};
-    img.src=url;
+  document.querySelectorAll(".photo[data-src]").forEach(el=>{
+    if(!el.dataset.src||el.dataset.photo)return;
+    if(photoIO)photoIO.observe(el);else loadCardPhoto(el);
   });
 }
 const io="IntersectionObserver" in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{rootMargin:"0px 0px -40px 0px"}):null;
@@ -1367,7 +1390,7 @@ function drawProduct(){
     </div></div>`;
   $("pX").onclick=closeProduct;
   $("pShare").onclick=shareProduct;
-  const ph=$("pPanel").querySelector("[data-psrc]");if(ph&&ph.dataset.psrc){photoUrl(ph.dataset.psrc).then(url=>{if(!url||!ph.isConnected)return;const im=new Image();im.alt="";im.onload=()=>{ph.querySelector(".ph")?.remove();ph.prepend(im)};im.src=url}).catch(()=>{})}
+  const ph=$("pPanel").querySelector("[data-psrc]");if(ph&&ph.dataset.psrc){const im=new Image();im.alt="";showPhoto(im,ph.dataset.psrc).then(ok=>{if(!ok||!ph.isConnected)return;ph.querySelector(".ph")?.remove();ph.prepend(im)})}
   $("qM").onclick=()=>{pQty=Math.max(1,pQty-1);drawProduct()};
   $("qP").onclick=()=>{const max=Math.min(10,avail??10);pQty=Math.min(max,pQty+1);drawProduct()};
   $("addBtn").onclick=buyNow;
@@ -1375,7 +1398,7 @@ function drawProduct(){
   $("pPanel").querySelectorAll("[data-col]").forEach(b=>b.onclick=()=>{pColour=b.dataset.col;pSize="";pQty=1;pGi=0;drawProduct()});
   $("pPanel").querySelectorAll("[data-sz]").forEach(b=>b.onclick=()=>{pSize=b.dataset.sz;pQty=1;drawProduct()});
   /* thumbnails: each one loads its own photo; tapping one shows it big */
-  $("pPanel").querySelectorAll("[data-tsrc]").forEach(b=>{photoUrl(b.dataset.tsrc).then(url=>{if(!url||!b.isConnected)return;const im=new Image();im.alt="";im.onload=()=>b.appendChild(im);im.src=url}).catch(()=>{})});
+  $("pPanel").querySelectorAll("[data-tsrc]").forEach(b=>{const im=new Image();im.alt="";showPhoto(im,b.dataset.tsrc,true).then(ok=>{if(ok&&b.isConnected)b.appendChild(im)})});
   $("pPanel").querySelectorAll("[data-gi]").forEach(b=>b.onclick=()=>{pGi=+b.dataset.gi;drawProduct()});
   $("pPanel").querySelectorAll("[data-pg]").forEach(b=>b.onclick=()=>{const n=gal.length;pGi=(pGi+Number(b.dataset.pg)+n)%n;drawProduct()});
 }
@@ -2272,11 +2295,9 @@ function hydrateOrderPhotos(){
     const v=p.variants.find(x=>x.colour.toLowerCase()===String(el.dataset.itemColour||"").toLowerCase())||p.variants[0];
     const src=v&&v.media&&v.media[0];
     if(!src)return;
-    const url=await photoUrl(src);
-    if(!url)return;
     const img=new Image();img.alt="";
-    img.onload=()=>{const th=el.querySelector(".othumb");if(th){th.innerHTML="";th.appendChild(img)}};
-    img.src=url;
+    if(!(await showPhoto(img,src,true)))return;
+    const th=el.querySelector(".othumb");if(th){th.innerHTML="";th.appendChild(img)}
   });
 }
 function openTrack(){
