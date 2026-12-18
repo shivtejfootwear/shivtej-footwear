@@ -936,7 +936,11 @@ const K_SIZES={Kids:[...SEQ(1,10),...SEQ(15,21)],Boy:SEQ(8,13),Girl:SEQ(8,13)};
 const kLabel=(z,cats)=>{const n=String(parseFloat(z));const hit=(cats||[]).some(c=>K_SIZES[c]&&K_SIZES[c].includes(n));return hit?z+"K":z};
 const bgOrder=(a,b,bg)=>{if(!bg)return numSort(a,b);const x=parseFloat(a)>=8?0:1,y=parseFloat(b)>=8?0:1;return (x-y)||numSort(a,b)};
 const allSizes=()=>[...new Set(products.flatMap(p=>p.variants.flatMap(v=>v.sizes.map(s=>s.size))))].sort(numSort);
-const allColours=()=>[...new Set(products.flatMap(p=>p.variants.map(v=>v.colour)))].sort();
+/* colour filter groups: the first colour word decides (BLACK/RED, BLK/GOLD -> BLACK; L GREY, D.GREY -> GREY); the saved colour name stays as it is */
+const CG_SKIP=new Set(["L","D","LT","DK","LIGHT","DARK","DRK","LITE","LGT","DRAK"]);
+const CG_ALIAS={BLK:"BLACK",BLCK:"BLACK",BK:"BLACK",WHT:"WHITE",WHIT:"WHITE",WH:"WHITE",GRY:"GREY",GRAY:"GREY",NVY:"NAVY",NAV:"NAVY",BLU:"BLUE",RD:"RED",ORG:"ORANGE",ORNG:"ORANGE",ORANG:"ORANGE",BRN:"BROWN",BRWN:"BROWN",BROWEN:"BROWN",GRN:"GREEN",YLW:"YELLOW",YEL:"YELLOW",PNK:"PINK",MRN:"MAROON",SLV:"SILVER",SLVR:"SILVER",GLD:"GOLD",CRM:"CREAM",OLV:"OLIVE",PRPL:"PURPLE"};
+const colourGroup=c=>{const w=String(c||"").toUpperCase().split(/[^A-Zऀ-ॿ]+/).filter(Boolean);const f=w.find(x=>!CG_SKIP.has(x))||w[0]||"";return CG_ALIAS[f]||f};
+const allColours=()=>[...new Set(products.flatMap(p=>p.variants.map(v=>colourGroup(v.colour))).filter(Boolean))].sort();
 const allBrands=()=>[...new Set(products.map(p=>p.brand).filter(Boolean))].sort();
 // a product can have two or more types, saved as "LOAFER, JOOTI": it shows under each one
 const typesOf=p=>String(p.type||"").split(",").map(s=>s.trim()).filter(Boolean);
@@ -991,7 +995,7 @@ function match(p){
   if(S.type&&!typesOf(p).some(t=>frKey(t)===frKey(S.type)))return false;
   if(S.sub&&frKey(subUnder(p,S.type))!==frKey(S.sub))return false;
   if(S.priceMin!=null&&(p.price<S.priceMin||p.price>S.priceMax))return false;
-  if(S.colour&&!p.variants.some(v=>v.colour===S.colour))return false;
+  if(S.colour&&!p.variants.some(v=>colourGroup(v.colour)===S.colour))return false;
   if(S.size&&!p.variants.some(v=>v.sizes.some(s=>s.size===S.size&&s.qty!==0)))return false;
   if(words.length){
     const t=[p.name,p.article,p.brand,p.type,p.category,...p.variants.map(v=>v.colour)].join(" ").toLowerCase();
@@ -1088,7 +1092,7 @@ function frList(k){
     const rank=b=>{const i=BRAND_TOP.indexOf(String(b).toUpperCase());return i<0?1e6:i};
     return [...new Set(base.map(p=>p.brand).filter(Boolean))].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b)).map(v=>({v,l:v}));
   }
-  if(k==="colour")return [...new Set(base.flatMap(p=>p.variants.map(x=>x.colour)).filter(Boolean))].sort().map(v=>({v,l:v}));
+  if(k==="colour")return [...new Set(base.flatMap(p=>p.variants.map(x=>colourGroup(x.colour))).filter(Boolean))].sort().map(v=>({v,l:v}));
   // Category (5th filter): the categories of the chosen product type, only those that products really have
   if(k==="sub"){
     const seen=new Map();
