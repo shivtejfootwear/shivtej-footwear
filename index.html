@@ -384,6 +384,10 @@ footer h5 a.mapLink svg{flex:none}
   .sc.on{background:var(--red);border-color:var(--red);color:#fff}
   .fo{height:22px;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:10px;font-weight:600;background:#fff;color:var(--ink);white-space:nowrap}
   .fo.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  /* brand logo tiles: small, white, the chosen one gets a dark ring */
+  .fb{height:30px;min-width:62px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;background:#fff!important;border-radius:8px}
+  .fb.on{box-shadow:0 0 0 2px var(--ink)}
+  .fb .blogo{max-height:22px;max-width:64px;display:block}
   .fo:disabled{opacity:.35}
   .fnone{font-size:10px;color:var(--mute);align-self:center;padding:0 4px}
   body.catMode .fList .fpr{flex:1 1 100%;width:100%;padding:4px 4px 2px}
@@ -911,7 +915,7 @@ function mapRow(r){
 async function loadProducts(){
   try{
     try{MRP_SW=new Set(((await rpc("site_mrp_switch_brands"))||[]).map(x=>String(x).toUpperCase()))}catch(e){MRP_SW=new Set()}
-    try{BRAND_TOP=((await rpc("site_brand_list"))||[]).map(x=>String(x).toUpperCase())}catch(e){BRAND_TOP=[]}
+    try{BRAND_TOP=[...new Set(((await rpc("site_brand_list"))||[]).map(x=>brandGroup(x)))]}catch(e){BRAND_TOP=[]}
     const rows=await rpc("site_list_products");
     // a product with no size in stock in any colour is hidden from the website (it comes back when stock is added)
     products=(Array.isArray(rows)?rows:[]).map(mapRow).filter(p=>p.variants.some(v=>v.sizes.some(s=>s.qty>0)));
@@ -941,7 +945,13 @@ const CG_SKIP=new Set(["L","D","LT","DK","LIGHT","DARK","DRK","LITE","LGT","DRAK
 const CG_ALIAS={BLK:"BLACK",BLCK:"BLACK",BK:"BLACK",WHT:"WHITE",WHIT:"WHITE",WH:"WHITE",GRY:"GREY",GRAY:"GREY",NVY:"NAVY",NAV:"NAVY",BLU:"BLUE",RD:"RED",ORG:"ORANGE",ORNG:"ORANGE",ORANG:"ORANGE",BRN:"BROWN",BRWN:"BROWN",BROWEN:"BROWN",GRN:"GREEN",YLW:"YELLOW",YEL:"YELLOW",PNK:"PINK",MRN:"MAROON",SLV:"SILVER",SLVR:"SILVER",GLD:"GOLD",CRM:"CREAM",OLV:"OLIVE",PRPL:"PURPLE"};
 const colourGroup=c=>{const w=String(c||"").toUpperCase().split(/[^A-Zऀ-ॿ]+/).filter(Boolean);const f=w.find(x=>!CG_SKIP.has(x))||w[0]||"";return CG_ALIAS[f]||f};
 const allColours=()=>[...new Set(products.flatMap(p=>p.variants.map(v=>colourGroup(v.colour))).filter(Boolean))].sort();
-const allBrands=()=>[...new Set(products.map(p=>p.brand).filter(Boolean))].sort();
+/* brands that are one company: LAKHANI TOUCH shows and filters together with LAKHANI */
+const BRAND_JOIN={"LAKHANI TOUCH":"LAKHANI"};
+const brandGroup=b=>{const u=String(b||"").trim().toUpperCase();return BRAND_JOIN[u]||u};
+/* small logos for the top brands (brands/ folder); other brands show their name */
+const BRAND_LOGO={"VKC":"vkc","WALKAROO":"walkaroo","SPARX":"sparx","RED CHIEF":"red-chief","PARAGON":"paragon","LAKHANI":"lakhani","EKKEN":"ekken","ABROS":"abros","CAMPUS":"campus"};
+const brandFace=b=>{const k=BRAND_LOGO[brandGroup(b)];return k?`<img class="blogo" src="/brands/${k}.png" alt="${esc(b)}" loading="lazy">`:esc(b)};
+const allBrands=()=>[...new Set(products.map(p=>brandGroup(p.brand)).filter(Boolean))].sort();
 // a product can have two or more types, saved as "LOAFER, JOOTI": it shows under each one
 const typesOf=p=>String(p.type||"").split(",").map(s=>s.trim()).filter(Boolean);
 // the category belongs to the FIRST type the product was saved with; under the other types it is not shown
@@ -991,7 +1001,7 @@ function match(p){
   if(S.cat==="Kids"){if(!inKidsTab(p,S.size))return false}
   else if(S.cat!=="All"&&S.cat!=="NEW"){const ok=(S.size&&(S.cat==="Boy"||S.cat==="Girl"))?(inCat(p,S.cat)||inCat(p,"Kids")):inCat(p,S.cat);if(!ok)return false}
   if(S.cat==="NEW"||S.newOnly){if(!p.newItem)return false}
-  if(S.brand&&p.brand!==S.brand)return false;
+  if(S.brand&&brandGroup(p.brand)!==brandGroup(S.brand))return false;
   if(S.type&&!typesOf(p).some(t=>frKey(t)===frKey(S.type)))return false;
   if(S.sub&&frKey(subUnder(p,S.type))!==frKey(S.sub))return false;
   if(S.priceMin!=null&&(p.price<S.priceMin||p.price>S.priceMax))return false;
@@ -1035,7 +1045,7 @@ function deskBrandChips(){
   const hidden=all.length-top.length;
   const shown=(dBrandMore||!BRAND_TOP.length)?all:top.concat(S.brand&&!top.includes(S.brand)?[S.brand]:[]);
   let h=`<button type="button" class="chip ${!S.brand?"on":""}" data-dbrand="">All</button>`;
-  h+=shown.map(b=>`<button type="button" class="chip ${S.brand===b?"on":""}" data-dbrand="${esc(b)}">${esc(b)}</button>`).join("");
+  h+=shown.map(b=>`<button type="button" class="chip${BRAND_LOGO[b]?" fb":""} ${S.brand===b?"on":""}" data-dbrand="${esc(b)}">${brandFace(b)}</button>`).join("");
   if(BRAND_TOP.length&&hidden>0)h+=`<button type="button" class="chip" data-dbrand-more="${dBrandMore?0:1}" style="border-style:dashed;color:var(--red);border-color:var(--red)">${dBrandMore?"Show less":"+ Show more"}</button>`;
   return h;
 }
@@ -1090,7 +1100,7 @@ function frList(k){
   if(k==="brand"){
     // the chosen brands first, in the order set in the owner app; the rest A to Z
     const rank=b=>{const i=BRAND_TOP.indexOf(String(b).toUpperCase());return i<0?1e6:i};
-    return [...new Set(base.map(p=>p.brand).filter(Boolean))].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b)).map(v=>({v,l:v}));
+    return [...new Set(base.map(p=>brandGroup(p.brand)).filter(Boolean))].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b)).map(v=>({v,l:v}));
   }
   if(k==="colour")return [...new Set(base.flatMap(p=>p.variants.map(x=>colourGroup(x.colour))).filter(Boolean))].sort().map(v=>({v,l:v}));
   // Category (5th filter): the categories of the chosen product type, only those that products really have
@@ -1161,7 +1171,8 @@ function buildFilterRow(){
   list.innerHTML=[{v:"",l:"All"},...items].map(o=>{
     const on=o.v===""?!cur:frKey(o.v)===frKey(cur);
     const cs=frOpen==="colour"&&o.v?colourBtnStyle(o.v):"";
-    return `<button type="button" class="fo${on?" on":""}" data-fo="${frOpen}" data-val="${esc(o.v)}"${cs?` style="${cs}"`:""}>${esc(o.l)}</button>`;
+    const logo=frOpen==="brand"&&o.v&&BRAND_LOGO[o.v];
+    return `<button type="button" class="fo${logo?" fb":""}${on?" on":""}" data-fo="${frOpen}" data-val="${esc(o.v)}"${cs?` style="${cs}"`:""}>${logo?brandFace(o.v):esc(o.l)}</button>`;
   }).join("")+more+(frOpen==="type"&&!items.length?'<span class="fnone">No type in this category yet</span>':"");
   list.classList.add("open");
 }
