@@ -935,7 +935,9 @@ const isBG=cats=>(cats||[]).some(c=>c==="Boy"||c==="Girl");
 /* size sets: each set is one line on the site. Kids: 1 to 10 and 15 to 21. Boy and Girl: 8 to 10, 11 to 13, then 1 to 5.
    K label: Kids sizes 1 to 10 and 15 to 21 get K; Boy and Girl sizes 8 to 13 get K; Boy and Girl 1 to 5 have no K */
 const SEQ=(a,b)=>Array.from({length:b-a+1},(_,i)=>String(a+i));
-const SIZE_SETS={Kids:[SEQ(1,10),SEQ(15,21)],Boy:[SEQ(8,10),SEQ(11,13),SEQ(1,5)],Girl:[SEQ(8,10),SEQ(11,13),SEQ(1,5)]};
+/* the shop's size sets (owner's list): only these sizes show in the size box, each set on its own line.
+   Girl 8-13 then 1-4; Women (Ladies) 4-12 then 36-44. A product with another size still shows, only that size button does not. */
+const SIZE_SETS={Kids:[SEQ(1,10),SEQ(15,21)],Boy:[SEQ(8,10),SEQ(11,13),SEQ(1,5)],Girl:[SEQ(8,10),SEQ(11,13),SEQ(1,4)],Ladies:[SEQ(4,12),SEQ(36,44)],"Senior Women":[SEQ(4,12),SEQ(36,44)]};
 const K_SIZES={Kids:[...SEQ(1,10),...SEQ(15,21)],Boy:SEQ(8,13),Girl:SEQ(8,13)};
 const kLabel=(z,cats)=>{const n=String(parseFloat(z));const hit=(cats||[]).some(c=>K_SIZES[c]&&K_SIZES[c].includes(n));return hit?z+"K":z};
 const bgOrder=(a,b,bg)=>{if(!bg)return numSort(a,b);const x=parseFloat(a)>=8?0:1,y=parseFloat(b)>=8?0:1;return (x-y)||numSort(a,b)};
