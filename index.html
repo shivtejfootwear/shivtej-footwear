@@ -871,7 +871,9 @@ function showPhoto(img,name,small){
   return new Promise(res=>{
     img.decoding="async";
     const base=encodeURIComponent(name.split("/").pop());
-    const tries=/^products\//.test(name)?[...(small?["/p/img/t/"+base.replace(/\.[a-z]+$/i,".jpg")]:[]),"/p/img/"+base,null]:[name];
+    /* a photo moved to Supabase keeps its file name, so the fast copy on this site (/p/img/) is still used first */
+    const local=/^products\//.test(name)||/\/storage\/v1\/object\/public\/product-images\/products\//.test(name);
+    const tries=local?[...(small?["/p/img/t/"+base.replace(/\.[a-z]+$/i,".jpg")]:[]),"/p/img/"+base,null]:[name];
     let i=0;
     img.onload=()=>res(true);
     img.onerror=async()=>{

@@ -55,6 +55,12 @@ async function loadRows(cfg) {
 // Product photos are private (Backblaze B2). The b2-media-url function gives a short signed link
 // for a file that belongs to the product. The photo is then saved here, so Google can read it.
 async function fetchPhoto(cfg, productId, file) {
+  // A photo moved to Supabase is a public link: downloaded straight from there (no signed link needed).
+  if (/^https?:\/\//.test(file)) {
+    const direct = await fetch(file);
+    if (!direct.ok) throw new Error(`photo download failed (${direct.status})`);
+    return Buffer.from(await direct.arrayBuffer());
+  }
   const r = await fetch(`${cfg.url}/functions/v1/b2-media-url?product_id=${encodeURIComponent(productId)}&file=${encodeURIComponent(file)}`, {
     headers: { apikey: cfg.key },
   });
