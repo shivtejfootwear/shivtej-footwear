@@ -257,6 +257,15 @@ const fullHeadOf = (p) => {
   }
   return out.replace(/\s+/g, " ").trim();
 };
+// Other ways a customer types the article: "WL7428" is also searched as "7428" and "WL 7428" (and "SFG-48" as "48", "SFG 48").
+// Google matches whole words, so these forms are written on the page too.
+const altCodesOf = (p) => {
+  const a = String(p.article || "").trim().toUpperCase();
+  const m = /^([A-Z]{1,4})[\s.\-]?(\d{2,})([A-Z]{0,3})$/.exec(a);
+  if (!m || m[2].startsWith("0")) return [];   // "AQUA-04" is a name, not a code
+  const out = [m[2] + m[3], `${m[1]} ${m[2]}${m[3]}`];
+  return out.filter((x) => x && x !== a);
+};
 const sizeAttr = (p) => (p.photoSize ? ` width="${p.photoSize.w}" height="${p.photoSize.h}"` : "");
 
 // One small product card (link + photo + name + price). Used on product pages and the all-products page.
@@ -285,8 +294,12 @@ function pageHtml(p, products) {
   const head = fullHeadOf(p);
   const url = `${SITE}/p/${p.slug}.html`;
   const related = relatedOf(p, products);
-  const title = `${head} | Shivtej Footwear, Akluj`.slice(0, 70);
-  const metaDesc = `Buy ${head} online from Shivtej Footwear, Akluj. ${p.price ? rupees(p.price) + ". " : ""}${p.inStock ? `Sizes: ${p.sizes.join(", ")}.` : "Check the website for stock."}`.slice(0, 158);
+  const alts = altCodesOf(p);
+  const altText = alts.length ? [p.brand, alts[0]].filter(Boolean).join(" ") : "";
+  // e.g. "WALKAROO WL7428 (7428) Slipper | Shivtej Footwear, Akluj" so a search for "walkaroo 7428" finds it
+  const titleHead = alts.length ? head.replace(String(p.article), `${p.article} (${alts[0]})`) : head;
+  const title = `${titleHead} | Shivtej Footwear, Akluj`.slice(0, 70);
+  const metaDesc = `Buy ${head}${altText ? ` (${altText})` : ""} online from Shivtej Footwear, Akluj. ${p.price ? rupees(p.price) + ". " : ""}${p.inStock ? `Sizes: ${p.sizes.join(", ")}.` : "Check the website for stock."}`.slice(0, 158);
 
   const ld = {
     "@context": "https://schema.org",
@@ -355,7 +368,7 @@ ${CARD_CSS}
 ${p.photoBase ? `<img class="pphoto" src="/p/img/${esc(p.photoBase)}"${sizeAttr(p)} alt="${esc(head)}">` : ""}
 ${p.price ? `<p class="price">${p.mrp > p.price ? `<s>${rupees(p.mrp)}</s> ` : ""}${rupees(p.price)}</p>` : ""}
 <h1>${esc(head)}</h1>
-${p.article ? `<p class="meta"><strong>Article:</strong> ${esc(p.article)}</p>` : ""}
+${p.article ? `<p class="meta"><strong>Article:</strong> ${esc(p.article)}${alts.length ? ` (also: ${esc(alts.join(", "))})` : ""}</p>` : ""}
 ${p.brand ? `<p class="meta"><strong>Brand:</strong> ${esc(p.brand)}</p>` : ""}
 ${p.category ? `<p class="meta"><strong>Category:</strong> ${esc(p.category)}</p>` : ""}
 ${p.colours.length ? `<p class="meta"><strong>Colours:</strong> ${esc(p.colours.join(", "))}</p>` : ""}
