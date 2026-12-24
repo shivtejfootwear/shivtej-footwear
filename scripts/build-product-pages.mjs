@@ -336,7 +336,7 @@ function pageHtml(p, products) {
 <title>${esc(title)}</title>
 ${p.photoBase ? `<link rel="preload" as="image" href="/p/img/${esc(p.photoBase)}">` : ""}
 <meta name="description" content="${esc(metaDesc)}">
-<meta name="robots" content="index,follow">
+<meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="${esc(url)}">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
@@ -409,7 +409,7 @@ function allProductsHtml(products) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<meta name="robots" content="index,follow">
+<meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="${esc(url)}">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
@@ -464,9 +464,14 @@ async function main() {
   for (const p of products) await writeFile(path.join(dir, `${p.slug}.html`), pageHtml(p, products), "utf8");
   await writeFile(path.join(dir, "index.html"), allProductsHtml(products), "utf8");
 
-  const urls = [`${SITE}/`, `${SITE}/p/`, ...products.map((p) => `${SITE}/p/${p.slug}.html`)];
-  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
-    .map((u) => `  <url><loc>${esc(u)}</loc></url>`)
+  // image sitemap: each product page lists its photo, so Google can show the photo next to the result
+  const entries = [
+    { loc: `${SITE}/` }, { loc: `${SITE}/p/` },
+    ...products.map((p) => ({ loc: `${SITE}/p/${p.slug}.html`, img: p.photoBase ? `${SITE}/p/img/${p.photoBase}` : "" })),
+  ];
+  const urls = entries.map((e) => e.loc);
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${entries
+    .map((e) => `  <url><loc>${esc(e.loc)}</loc>${e.img ? `<image:image><image:loc>${esc(e.img)}</image:loc></image:image>` : ""}</url>`)
     .join("\n")}\n</urlset>\n`;
   await writeFile(path.join(ROOT, "sitemap.xml"), sitemap, "utf8");
   console.log(`Wrote ${products.length} product pages and sitemap.xml (${urls.length} URLs).`);
