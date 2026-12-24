@@ -294,6 +294,8 @@ function pageHtml(p, products) {
   const head = fullHeadOf(p);
   const url = `${SITE}/p/${p.slug}.html`;
   const related = relatedOf(p, products);
+  // the real shop opens with THIS product (sizes, colours, cart), like a product page on Amazon
+  const shopLink = `/?p=${encodeURIComponent(p.id)}`;
   const alts = altCodesOf(p);
   const altText = alts.length ? [p.brand, alts[0]].filter(Boolean).join(" ") : "";
   // e.g. "WALKAROO WL7428 (7428) Slipper | Shivtej Footwear, Akluj" so a search for "walkaroo 7428" finds it
@@ -332,6 +334,7 @@ function pageHtml(p, products) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
+${p.photoBase ? `<link rel="preload" as="image" href="/p/img/${esc(p.photoBase)}">` : ""}
 <meta name="description" content="${esc(metaDesc)}">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="${esc(url)}">
@@ -365,7 +368,7 @@ ${CARD_CSS}
 <header><a href="/">Shivtej Footwear, Akluj</a></header>
 <main>
 <nav><a href="/">Home</a> &rsaquo; <a href="/p/">All products</a> &rsaquo; ${esc(head)}</nav>
-${p.photoBase ? `<img class="pphoto" src="/p/img/${esc(p.photoBase)}"${sizeAttr(p)} alt="${esc(head)}">` : ""}
+${p.photoBase ? `<a href="${shopLink}"><img class="pphoto" src="/p/img/${esc(p.photoBase)}"${sizeAttr(p)} alt="${esc(head)}" fetchpriority="high"></a>` : ""}
 ${p.price ? `<p class="price">${p.mrp > p.price ? `<s>${rupees(p.mrp)}</s> ` : ""}${rupees(p.price)}</p>` : ""}
 <h1>${esc(head)}</h1>
 ${p.article ? `<p class="meta"><strong>Article:</strong> ${esc(p.article)}${alts.length ? ` (also: ${esc(alts.join(", "))})` : ""}</p>` : ""}
@@ -374,7 +377,7 @@ ${p.category ? `<p class="meta"><strong>Category:</strong> ${esc(p.category)}</p
 ${p.colours.length ? `<p class="meta"><strong>Colours:</strong> ${esc(p.colours.join(", "))}</p>` : ""}
 <p class="meta"><strong>${p.inStock ? "Sizes in stock:" : "Stock:"}</strong> ${p.inStock ? esc(p.sizes.join(", ")) : "Currently out of stock"}</p>
 ${p.desc ? `<p>${esc(p.desc).replace(/\n/g, "<br>")}</p>` : ""}
-<p><a class="btn" href="/">Shop on the website</a></p>
+<p><a class="btn" href="${shopLink}">Buy now: choose size</a></p>
 ${related.length ? `<h2>More products</h2>\n<ul class="cards">${related.map(cardHtml).join("")}</ul>\n<p><a href="/p/">See all products</a></p>` : ""}
 </main>
 <footer>${esc(SHOP.name)}, ${esc(SHOP.address)}. Phone: ${esc(SHOP.phone)}</footer>
