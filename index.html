@@ -1838,6 +1838,8 @@ const qBox=$("q"),sg=$("sg");
 const sgClose=()=>sg.classList.remove("show");
 const sgItem=(label,sub,attr)=>`<button class="sgItem" type="button" ${attr}><b>${esc(label)}</b>${sub?`<span>${esc(sub)}</span>`:""}</button>`;
 const sgSec=(title,items)=>items.length?`<div class="sgHead">${esc(title)}</div>${items.join("")}`:"";
+/* the closest article first: "804" gives 804, XK804, WL-804 before 78041 (same rule as the shop apps) */
+function artRank(a,n){const p=normQ(a);if(!n||p===n)return 0;const w=a.toLowerCase().match(/[0-9]+|[a-z]+/g)||[];return /^[0-9]+$/.test(n)&&w.includes(n)?1:p.startsWith(n)?2:w.some(x=>x.startsWith(n))?3:4}
 function suggest(){
   const raw=S.q.trim().toLowerCase();
   if(!raw){sgClose();return}
@@ -1850,7 +1852,7 @@ function suggest(){
   }else{
     const brands=allBrands().filter(b=>b.toLowerCase().includes(raw))
       .sort((a,b)=>(b.toLowerCase().startsWith(raw)-a.toLowerCase().startsWith(raw))||a.localeCompare(b)).slice(0,6);
-    const arts=[...new Set(products.map(p=>p.article).filter(Boolean))].filter(a=>a.toLowerCase().includes(raw)||(normQ(raw)&&normQ(a).includes(normQ(raw)))).slice(0,6);
+    const arts=[...new Set(products.map(p=>p.article).filter(Boolean))].filter(a=>a.toLowerCase().includes(raw)||(normQ(raw)&&normQ(a).includes(normQ(raw)))).sort((x,y)=>artRank(x,normQ(raw))-artRank(y,normQ(raw))||x.length-y.length).slice(0,6);
     const cols=allColours().filter(c=>c.toLowerCase().includes(raw)).slice(0,6);
     const prods=products.filter(p=>p.name.toLowerCase().includes(raw)).slice(0,6);
     html=sgSec("Brands",brands.map(b=>sgItem(b,"",`data-term="${esc(b)}"`)))
