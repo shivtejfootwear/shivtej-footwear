@@ -306,6 +306,7 @@ function pageHtml(p, products) {
   const ld = {
     "@context": "https://schema.org",
     "@type": "Product",
+    itemCondition: "https://schema.org/NewCondition",
     name: head,
     image: p.photoBase ? `${SITE}/p/img/${p.photoBase}` : undefined,
     sku: p.article || p.id,
@@ -358,7 +359,10 @@ h1{font-size:24px;margin:8px 0}
 .price{font-size:20px;font-weight:700;margin:8px 0}
 .price s{color:#888;font-weight:400;font-size:16px}
 .meta{font-size:15px;margin:4px 0}
-.btn{display:inline-block;margin-top:12px;padding:12px 18px;background:#222;color:#fff;border-radius:6px;text-decoration:none}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;padding:12px 18px;background:#2e7d32;color:#fff;border-radius:999px;text-decoration:none;font-weight:800;text-transform:uppercase;font-size:13px;letter-spacing:.4px}
+.btn::after{content:"";position:absolute;top:-20%;bottom:-20%;width:50%;left:-60%;background:linear-gradient(100deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.18) 35%,rgba(255,255,255,.7) 50%,rgba(255,255,255,.18) 65%,rgba(255,255,255,0) 100%);animation:btnShine 3.2s ease-in-out infinite;pointer-events:none}
+.btn>*{position:relative;z-index:1}@keyframes btnShine{0%{left:-60%}60%,100%{left:120%}}
+@media (prefers-reduced-motion:reduce){.btn::after{animation:none;display:none}}
 footer{font-size:14px;color:#555;border-top:1px solid #eee;margin-top:24px;padding:16px}
 h2{font-size:18px;margin:28px 0 4px}
 ${CARD_CSS}
@@ -377,7 +381,7 @@ ${p.category ? `<p class="meta"><strong>Category:</strong> ${esc(p.category)}</p
 ${p.colours.length ? `<p class="meta"><strong>Colours:</strong> ${esc(p.colours.join(", "))}</p>` : ""}
 <p class="meta"><strong>${p.inStock ? "Sizes in stock:" : "Stock:"}</strong> ${p.inStock ? esc(p.sizes.join(", ")) : "Currently out of stock"}</p>
 ${p.desc ? `<p>${esc(p.desc).replace(/\n/g, "<br>")}</p>` : ""}
-<p><a class="btn" href="${shopLink}">Buy now: choose size</a></p>
+<p><a class="btn" href="${shopLink}"><svg width="14" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span>Buy now: choose size</span></a></p>
 ${related.length ? `<h2>More products</h2>\n<ul class="cards">${related.map(cardHtml).join("")}</ul>\n<p><a href="/p/">See all products</a></p>` : ""}
 </main>
 <footer>${esc(SHOP.name)}, ${esc(SHOP.address)}. Phone: ${esc(SHOP.phone)}</footer>
