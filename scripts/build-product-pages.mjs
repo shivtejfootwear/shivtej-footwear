@@ -445,10 +445,57 @@ ${sections}
 `;
 }
 
+// Videos and photos set in the admin (Supabase site-media) are copied to /p/media/ on this site, so visitors load
+// them from the website and not from Supabase (Supabase free data limit). The website uses the copy first and the
+// Supabase link only when the copy is missing (a file uploaded after the last run). Files no longer used are removed.
+const MEDIA_FILE = /^[A-Za-z0-9_.-]+\.(mp4|webm|jpg|jpeg|png|webp|gif)$/i;
+async function saveSiteMedia(cfg) {
+  if (fromFile) return;
+  let text;
+  try {
+    const r = await fetch(`${cfg.url}/rest/v1/site_settings?select=value&key=eq.site`, {
+      headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` },
+    });
+    if (!r.ok) throw new Error(`site_settings failed (${r.status})`);
+    text = JSON.stringify(await r.json());
+  } catch (e) {
+    console.warn(`site media skipped: ${e.message}`);
+    return; // nothing is deleted when the settings can not be read
+  }
+  const base = `${cfg.url}/storage/v1/object/public/site-media/`;
+  const names = new Set();
+  for (const m of text.matchAll(/\/storage\/v1\/object\/public\/site-media\/([A-Za-z0-9_.-]+)/g)) {
+    if (MEDIA_FILE.test(m[1])) names.add(m[1]);
+  }
+  const dir = path.join(ROOT, "p", "media");
+  await mkdir(dir, { recursive: true });
+  let added = 0;
+  for (const name of names) {
+    const local = path.join(dir, name);
+    try { await access(local); continue; } catch {}
+    try {
+      const r = await fetch(base + encodeURIComponent(name));
+      if (!r.ok) throw new Error(`download failed (${r.status})`);
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 90 * 1024 * 1024) throw new Error("too big for GitHub (over 90 MB)");
+      await writeFile(local, buf);
+      added++;
+    } catch (e) {
+      console.warn(`site media ${name}: ${e.message}`);
+    }
+  }
+  let removed = 0;
+  for (const f of await readdir(dir)) {
+    if (!names.has(f)) { await rm(path.join(dir, f)); removed++; }
+  }
+  console.log(`Site media: ${names.size} in use, ${added} copied, ${removed} removed.`);
+}
+
 async function main() {
   const cfg = await supabaseConfig();
   MRP_SW = await loadSwitch(cfg);
   const rows = await loadRows(cfg);
+  await saveSiteMedia(cfg);
   // Safety: an empty or failed read must never delete the existing pages.
   if (!Array.isArray(rows) || rows.length === 0) throw new Error("No products returned; existing pages were not changed");
 

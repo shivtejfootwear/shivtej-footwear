@@ -1262,8 +1262,8 @@ function filmHtml(f,k){
   const isVideo=f.kind==="video";
   const muted=f.muted!==false;
   const media=isVideo
-    ?`<video src="${esc(f.url)}" playsinline loop preload="metadata"${muted?" muted":""} data-fvid="${k}"></video>`
-    :`<img src="${esc(f.url)}" alt="Shivtej Footwear brand film" loading="lazy">`;
+    ?`<video src="${esc(siteMedia(f.url))}" playsinline loop preload="metadata"${muted?" muted":""} data-fvid="${k}"></video>`
+    :`<img src="${esc(siteMedia(f.url))}" alt="Shivtej Footwear brand film" loading="lazy">`;
   const snd=isVideo&&muted?`<button type="button" class="gFilmSnd" data-fsound="${k}">🔊 आवाज़ चालू करें</button>`:"";
   return `<div class="gFilm" data-film="${k}"${art?` data-article="${art}" role="link" tabindex="0" aria-label="Open product ${art}"`:""}>${media}<span class="gFilmCap">Shivtej · Brand film</span>${snd}</div>`;
 }
@@ -1957,6 +1957,23 @@ function applySocial(){
   const w=$("waFloat");
   if(CONFIG.whatsapp){w.href="https://wa.me/"+encodeURIComponent(CONFIG.whatsapp);w.classList.add("show")}else w.classList.remove("show");
 }
+/* ---- site media (videos and photos set in the admin) ----
+   Each file uploaded to Supabase site-media is also copied to this site (/p/media/) by the daily build, so visitors
+   get it from the website and not from Supabase (Supabase free data limit). A file not copied yet (uploaded today)
+   comes from Supabase: when the copy here fails to load, the element switches to the Supabase link once. */
+const SITE_MEDIA_RE=/^https?:\/\/[^/]+\/storage\/v1\/object\/public\/site-media\/([A-Za-z0-9_.-]+)(\?.*)?$/;
+function siteMedia(u){const m=SITE_MEDIA_RE.exec(String(u||""));return m?"/p/media/"+m[1]:u}
+function siteMediaOrig(local){const m=/\/p\/media\/([A-Za-z0-9_.-]+)$/.exec(String(local||""));return m?SB_URL+"/storage/v1/object/public/site-media/"+m[1]:null}
+document.addEventListener("error",e=>{
+  const el=e.target;if(!el||(el.tagName!=="VIDEO"&&el.tagName!=="IMG"))return;
+  const src=el.getAttribute("src")||"";const orig=siteMediaOrig(src);
+  if(orig&&!el.dataset.smFall){el.dataset.smFall="1";el.src=orig;if(el.tagName==="VIDEO"&&el.autoplay){const p=el.play();if(p&&p.catch)p.catch(()=>{})}}
+},true);
+function setBgMedia(el,u){
+  const local=siteMedia(u);const put=x=>{el.style.backgroundImage="url('"+String(x).replace(/'/g,"%27")+"')"};
+  if(local===u){put(u);return}
+  const im=new Image();im.onload=()=>put(local);im.onerror=()=>put(u);im.src=local;
+}
 applySettings();
 
 /* ---- site settings (edited from the admin page, stored in Supabase) ---- */
@@ -1964,8 +1981,8 @@ applySettings();
 function applyFilm(){
   const fv=$("filmVid");
   if(CONFIG.filmVideo){
-    if(fv.getAttribute("src")!==CONFIG.filmVideo)fv.src=CONFIG.filmVideo;
-    if(CONFIG.filmPoster)fv.poster=CONFIG.filmPoster;
+    const fsrc=siteMedia(CONFIG.filmVideo);if(fv.getAttribute("src")!==fsrc&&fv.getAttribute("src")!==CONFIG.filmVideo){delete fv.dataset.smFall;fv.src=fsrc}
+    if(CONFIG.filmPoster)fv.poster=siteMedia(CONFIG.filmPoster);
     /* plays by itself, looping, no controls, with sound */
     fv.loop=true;fv.autoplay=true;
     fv.style.display="";
@@ -2006,21 +2023,21 @@ function applySettings(){
   $("heroTitle").innerHTML=(lines.length?lines:["New stock.","New style."]).map(l=>`<span class="ln">${esc(l)}</span>`).join("");
   $("heroText").textContent=CONFIG.heroText||"";
   $("heroArt").classList.toggle("off",CONFIG.heroAnim===false);
-  $("heroArtImg").src=CONFIG.heroArtImage||"hero-sandal.png";
+  $("heroArtImg").src=siteMedia(CONFIG.heroArtImage)||"hero-sandal.png";
   $("heroArt").classList.toggle("clickable",!!String(CONFIG.heroArticle||"").trim());
   const hb=$("heroBg");hb.innerHTML="";hb.style.backgroundImage="";hb.classList.remove("on");
   if(CONFIG.heroImage){
     if(/\.(mp4|webm)(\?|$)/i.test(CONFIG.heroImage)){
-      const v=document.createElement("video");v.src=CONFIG.heroImage;v.autoplay=true;v.muted=true;v.loop=true;v.setAttribute("playsinline","");hb.appendChild(v);
-    }else{hb.style.backgroundImage="url('"+CONFIG.heroImage.replace(/'/g,"%27")+"')"}
+      const v=document.createElement("video");v.src=siteMedia(CONFIG.heroImage);v.autoplay=true;v.muted=true;v.loop=true;v.setAttribute("playsinline","");hb.appendChild(v);
+    }else{setBgMedia(hb,CONFIG.heroImage)}
     hb.classList.add("on");
   }
   if(CONFIG.bandImage){
     const bb=$("bandBg");bb.innerHTML="";
     if(/\.(mp4|webm)(\?|$)/i.test(CONFIG.bandImage)){
       bb.style.backgroundImage="";
-      const v=document.createElement("video");v.src=CONFIG.bandImage;v.autoplay=true;v.muted=true;v.loop=true;v.setAttribute("playsinline","");bb.appendChild(v);
-    }else{bb.style.backgroundImage="url('"+CONFIG.bandImage.replace(/'/g,"%27")+"')"}
+      const v=document.createElement("video");v.src=siteMedia(CONFIG.bandImage);v.autoplay=true;v.muted=true;v.loop=true;v.setAttribute("playsinline","");bb.appendChild(v);
+    }else{setBgMedia(bb,CONFIG.bandImage)}
   }
   $("bandTitle").textContent=CONFIG.bandTitle||"";
   $("bandText").textContent=CONFIG.bandText||"";
@@ -2069,7 +2086,7 @@ function renderSlides(){
   track.querySelectorAll(".sCust").forEach(el=>el.parentElement.remove());
   slideList().forEach(s=>{
     const pr=slideProduct(s.article);
-    const media=s.url?(s.kind==="video"?`<video class="sMedia" src="${esc(s.url)}" muted loop playsinline preload="metadata"></video>`:`<img class="sMedia" src="${esc(s.url)}" width="1600" height="900" alt="">`):"";
+    const media=s.url?(s.kind==="video"?`<video class="sMedia" src="${esc(siteMedia(s.url))}" muted loop playsinline preload="metadata"></video>`:`<img class="sMedia" src="${esc(siteMedia(s.url))}" width="1600" height="900" alt="">`):"";
     /* the photo shows first; no product card on the screen. Tapping the photo opens the product (data-view on the section) */
     const btn=pr?`<button class="btn heroCta" data-view="${esc(pr.id)}">Shop now</button>`:"";
     const sec=document.createElement("div");sec.className="sSlide";
